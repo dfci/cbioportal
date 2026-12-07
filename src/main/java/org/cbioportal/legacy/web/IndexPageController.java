@@ -12,6 +12,8 @@ import jakarta.servlet.http.HttpServletRequest;
 import java.io.IOException;
 import java.util.HashMap;
 import java.util.Map;
+import org.cbioportal.legacy.model.User;
+import org.cbioportal.legacy.persistence.SecurityRepository;
 import org.cbioportal.legacy.service.FrontendPropertiesService;
 import org.cbioportal.legacy.service.util.MskWholeSlideViewerTokenGenerator;
 import org.cbioportal.legacy.web.util.HttpRequestUtils;
@@ -22,6 +24,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
+import org.springframework.security.saml2.provider.service.authentication.Saml2AuthenticatedPrincipal;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -34,6 +37,8 @@ public class IndexPageController {
   @Autowired private FrontendPropertiesService frontendPropertiesService;
 
   @Autowired private HttpRequestUtils requestUtils;
+
+  @Autowired private SecurityRepository securityRepository;
 
   @Value("${authenticate}")
   private String[] authenticate;
@@ -66,11 +71,35 @@ public class IndexPageController {
         "user_email_address", authentication != null ? authentication.getName() : "anonymousUser");
     properties.put(
         "user_display_name", authentication != null ? authentication.getName() : "anonymousUser");
+    properties.put("user_full_name", getUserFullName(authentication));
     // Set MSK slide viewer token at runtime
     properties.put(
         "mskWholeSlideViewerToken",
         getMskWholeSlideViewerToken(wholeSlideViewerKey, authentication));
     return properties;
+  }
+
+  /** Returns the NAME column of the logged-in user's row in the users table, or null. */
+  private String getUserFullName(Authentication authentication) {
+    if (authentication == null || !authentication.isAuthenticated()) {
+      return null;
+    }
+    // SAML logins are matched to the users table by the "username" assertion attribute, which can
+    // differ from the NameID returned by authentication.getName().
+    String username = authentication.getName();
+    if (authentication.getPrincipal() instanceof Saml2AuthenticatedPrincipal principal) {
+      String samlUsername = principal.getFirstAttribute("username");
+      if (samlUsername != null) {
+        username = samlUsername;
+      }
+    }
+    try {
+      User user = securityRepository.getPortalUser(username);
+      return user != null ? user.getName() : null;
+    } catch (Exception e) {
+      log.warn("Could not look up full name for user {}", username, e);
+      return null;
+    }
   }
 
   private String getMskWholeSlideViewerToken(String secretKey, Authentication authentication) {
