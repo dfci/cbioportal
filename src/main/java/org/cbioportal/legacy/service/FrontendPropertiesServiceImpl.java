@@ -59,6 +59,8 @@ public class FrontendPropertiesServiceImpl implements FrontendPropertiesService 
     datadog_rum_session_sample_rate("datadog_rum_session_sample_rate", null),
     datadog_rum_session_replay_sample_rate("datadog_rum_session_replay_sample_rate", null),
     analytics_report_url("analytics_report_url", null),
+    matomo_url("matomo.url", null),
+    matomo_site_id("matomo.site_id", null),
     oncoprint_hide_vus_default("oncoprint.hide_vus.default", null),
     oncokb_public_api_url("oncokb.public_api.url", null),
     digitalslidearchive_iframe_url("digitalslidearchive.iframe.url", null),
